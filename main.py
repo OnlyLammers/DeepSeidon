@@ -21,7 +21,7 @@ CONFIG_FILE = "config.json"
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODELO = "deepseek/deepseek-v4.1-flash-1214"
 PASTA_RELATORIOS = "relatorios"
-DELAY_ENTRE_REQUESTS = 0.25  # segundos (rate limit)
+DELAY_ENTRE_REQUESTS = 0.25  
 TIMEOUT_HTTP = 15
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
