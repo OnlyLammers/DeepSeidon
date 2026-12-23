@@ -1,15 +1,3 @@
-# max.py — Aura Scanner v2 (Prioridade 1: Confiabilidade)
-#
-# Mudanças em relação à v1:
-#   - Baseline obrigatório (3 chamadas, mediana, hash + tamanho + status + headers)
-#   - Confidence score 0-100 auditável
-#   - Verificação em duas passadas (variações de encoding)
-#   - WAF ativo + backoff exponencial
-#   - Testadores xss/sqli/cmd_injection reescritos (sem falsos positivos estruturais)
-#   - Relatório com coluna de confiança e estado (confirmed/suspected)
-#
-# Compatibilidade: CLI, config.json, formato do HTML e do console preservados.
-
 import os
 import json
 import re
