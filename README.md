@@ -7,7 +7,7 @@ Scanner de vulnerabilidades web em Python, assistido por IA, para **estudo e tes
 ## Requisitos e instalação
 
 - Python 3.10 ou mais novo
-- Chave do [OpenRouter](https://openrouter.ai/keys) (dispensada com `--sem-ia`)
+- Chave do [OpenRouter](https://openrouter.ai/keys) 
 
 ```bash
 git clone https://github.com/OnlyLammers/DeepSeidon.git
