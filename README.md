@@ -1,5 +1,10 @@
 # DeepSeidon
 
+---
+
+<img src="img/img.png">
+
+---
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/OpenRouter-DeepSeek-6E56CF?style=for-the-badge&logo=openai&logoColor=white" alt="OpenRouter">
@@ -11,10 +16,6 @@
   <b>Scanner de vulnerabilidades web com IA para testes éticos e autorizados.</b><br>
   <i>Descubra. Corrija. Proteja.</i>
 </p>
-
----
-
-<img src="img/img.png">
 
 ---
 
