@@ -14,318 +14,230 @@
 
 ---
 
-## 🔎 Visão geral
+# DeepSeidon
 
-**DeepSeidon** é uma ferramenta de segurança ofensiva **ética** que automatiza a descoberta de vulnerabilidades em websites. Ela combina um catálogo base de payloads com geração dinâmica via IA (OpenRouter/DeepSeek), valida cada achado com baseline e score de confiança, e gera um relatório HTML completo com recomendações de correção.
+Scanner de segurança para aplicações web escrito em Python. O DeepSeidon executa verificações HTTP ativas, compara respostas com uma linha de base e gera um relatório HTML local com os resultados.
 
-| Característica | Descrição |
-|---|---|
-| 🎯 **Alvo** | URL única (query string injetável) |
-| 🤖 **IA** | DeepSeek via OpenRouter (120–150 payloads por alvo) |
-| 🧪 **Validação** | Baseline + 2ª passada + Confidence Score (0–100) |
-| 🛡️ **Defesa** | Detecção de WAF + backoff exponencial |
-| 📝 **Saída** | Relatório HTML com Chart.js, filtros e remediação |
-| 🖥️ **Interface** | Terminal colorido com banner e progresso em tempo real |
+> Use o DeepSeidon somente em aplicações que você possui ou para as quais recebeu autorização explícita. As verificações enviam requisições ao alvo e podem ser registradas por sistemas de monitoramento.
 
----
+## Recursos
 
-## ⚠️ Aviso legal
+- Verificações para SQL Injection, Cross-Site Scripting (XSS), Command Injection, SSTI, Path Traversal, SSRF, Open Redirect, CRLF Injection e cabeçalhos HTTP de segurança.
+- Captura de linha de base HTTP antes dos testes.
+- Detecção passiva de alguns WAFs e tecnologias de banco de dados por cabeçalhos e conteúdo de resposta.
+- Relatório HTML responsivo com métricas, severidade, confiança, evidências e URLs testadas.
+- Busca e filtros por severidade no relatório.
+- Execução opcional de variações associadas a tecnologias detectadas.
+- Geração opcional de payloads complementares por IA via OpenRouter.
+- Seleção de módulos pela linha de comando.
 
-> **USO ÉTICO OBRIGATÓRIO**
->
-> Esta ferramenta foi criada **exclusivamente** para:
-> - **Descobrir e corrigir vulnerabilidades** em websites próprios ou em alvos com **autorização formal por escrito**;
-> - Fins **educacionais** e de **pesquisa em segurança**;
-> - Testes em ambientes de laboratório/homologação.
->
-> **É proibido** usar contra sistemas de terceiros sem autorização. O uso indevido é crime (no Brasil, Lei 12.737/2012 — Lei Carolina Dieckmann — e Marco Civil da Internet).
->
-> O autor **não se responsabiliza** por uso indevido. Ao executar esta ferramenta, você assume total responsabilidade legal pelas suas ações.
+Os resultados são indicadores para análise. Uma resposta diferente da linha de base pode decorrer do comportamento normal da aplicação, da rede ou da configuração do servidor. Revise as evidências antes de classificar um achado como confirmado.
 
----
+## Requisitos
 
-## ✨ Funcionalidades
+- Python 3.10 ou superior.
+- Acesso de rede ao sistema que será testado.
+- Dependência Python `requests`, instalada por `requirements.txt`.
+- Opcional: uma chave da API OpenRouter para ativar payloads adicionais por IA.
 
-- 🎯 Recebe uma **URL alvo** e executa um scan automatizado de vulnerabilidades web.
-- 🤖 Consulta uma **IA (DeepSeek via OpenRouter)** para gerar **120–150 payloads não destrutivos** por alvo.
-- 📊 Captura um **baseline** (3 chamadas) para comparar respostas e reduzir falsos positivos.
-- 🧪 Executa **testes ativos** e faz uma **2ª passada** com variações de encoding para confirmar achados.
-- 🛡️ Detecta **WAF** (Cloudflare, Akamai, AWS WAF, Sucuri, Imperva) e aplica **backoff exponencial** em bloqueios.
-- 🧮 Calcula um **Confidence Score (0–100)** para classificar cada achado como **Confirmado**, **Suspeito** ou **Rejeitado**.
-- 📝 Gera um **relatório HTML** moderno (com gráfico Chart.js, filtros por severidade e recomendações de correção geradas por IA).
-- 🖥️ Interface de terminal colorida com banner e progresso em tempo real.
+## Instalação
 
----
-
-## 🔍 Vulnerabilidades capturadas
-
-A tabela abaixo lista **tudo o que o scanner detecta**, com severidade, CWE/CVE de referência e como a detecção funciona.
-
-### Injeções e execução
-
-| # | Tipo | Descrição | Severidade | CWE | Como detecta |
-|---|------|-----------|:----------:|-----|--------------|
-| 1 | **XSS Refletido** | Injeção de script em múltiplos contextos (`<script>`, quebra de atributo, `img onerror`, `svg onload`, `javascript:` URI, `body onload`, `iframe`) | MID | CWE-79 | Payload refletido no corpo **e** ausente no baseline (evita falso positivo estrutural) |
-| 2 | **SQL Injection** | Error-based, boolean-based, union-based, time-based leve (`SLEEP`) e bypass de login (`admin'--`) | HIGH | CWE-89 | Match de erros SQL conhecidos (MySQL, PostgreSQL, SQLite, Oracle) ou atraso > 1.5× do baseline |
-| 3 | **Command Injection** | Injeção de comandos leve via `;` e `\|` | HIGH | CWE-78 | Token único (`aura<hex>`) refletido no corpo — prova execução, não reflexão |
-| 4 | **SSTI leve** | Template injection básico (`{{7*7}}`) | LOW | CWE-94 | Payload refletido fora do baseline |
-| 5 | **CRLF Injection** | Injeção de headers via `%0d%0a` | MID | CWE-93 | Header `Set-Cookie: teste=1` injetado na resposta |
-
-### Acesso a arquivos e requisições
-
-| # | Tipo | Descrição | Severidade | CWE | Como detecta |
-|---|------|-----------|:----------:|-----|--------------|
-| 6 | **Path Traversal** | Leitura de `/etc/passwd` (Unix) e `win.ini` (Windows), incluindo bypass `....//` e URL-encoded | HIGH | CWE-22 | Assinatura `root:x:` ou `[extensions]...16-bit app support` no corpo, ausente no baseline |
-| 7 | **SSRF** | Server-Side Request Forgery para `localhost` e metadata cloud (`169.254.169.254`) | MID/HIGH | CWE-918 | Resposta contém `meta-data`, `ami-id` ou `security-credentials` |
-| 8 | **Open Redirect** | Redirecionamento para domínio externo via `//`, `https://`, `/\`, `///` | MID | CWE-601 | `Location` muda em relação ao baseline e aponta para `example.com` ou `//` |
-
-### Configuração e headers
-
-| # | Tipo | Descrição | Severidade | CWE | Como detecta |
-|---|------|-----------|:----------:|-----|--------------|
-| 9 | **CSP ausente** | Sem `Content-Security-Policy` | MID | CWE-1021 | Checagem passiva de headers |
-| 10 | **X-Frame-Options ausente** | Risco de clickjacking | LOW | CWE-1021 | Checagem passiva de headers |
-| 11 | **HSTS ausente** | Sem `Strict-Transport-Security` em HTTPS | LOW | CWE-319 | Checagem passiva de headers |
-| 12 | **X-Content-Type-Options ausente** | Sem `nosniff` | LOW | CWE-79 | Checagem passiva de headers |
-| 13 | **Referrer-Policy ausente** | Vazamento de referrer | LOW | CWE-200 | Checagem passiva de headers |
-| 14 | **Permissions-Policy ausente** | Sem restrição de APIs do browser | LOW | CWE-200 | Checagem passiva de headers |
-| 15 | **Server header exposto** | Versão/tecnologia do servidor revelada | LOW | CWE-200 | Checagem passiva de headers |
-
-### Detecção de defesa
-
-| # | Item | Descrição |
-|---|------|-----------|
-| 16 | **WAF Detection** | Identifica Cloudflare, Akamai, AWS WAF, Sucuri e Imperva por headers e páginas de challenge; reduz o score de confiança em −25 quando ativo |
-
----
-
-## ⚙️ Parâmetros e configuração
-
-### 1. Parâmetros de execução
-
-O DeepSeidon recebe a URL alvo por **argumento de linha de comando** ou por **input interativo**:
+Clone o repositório e entre na pasta do projeto:
 
 ```bash
-# Via argumento (recomendado)
-python main.py https://seu-site.com
-
-# Via input interativo
-python main.py
-# → URL do alvo: https://seu-site.com
-```
-
-| Parâmetro | Obrigatório | Descrição | Exemplo |
-|-----------|:-----------:|-----------|---------|
-| `url` (argv[1]) | Não | URL do alvo a ser escaneado. Se omitida, o script pergunta interativamente. Se não tiver protocolo, `https://` é adicionado automaticamente. | `https://exemplo.com` |
-
-> ⚠️ **Não há flags de linha de comando** (tipo `--url`, `--timeout`). Todos os demais parâmetros são configurados no topo do `main.py` ou no `config.json`.
-
-### 2. `config.json` — chave da API
-
-Na primeira execução, o script solicita sua **chave API do OpenRouter** e a salva em `config.json`:
-
-```json
-{
-  "api_key": "sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxx"
-}
-```
-
-| Campo | Descrição |
-|-------|-----------|
-| `api_key` | Chave da API do OpenRouter. Obtenha em **https://openrouter.ai/keys** |
-
-> 🔐 **Nunca comite o `config.json` no Git.** Adicione-o ao `.gitignore`.
-
-### 3. Constantes configuráveis no `main.py`
-
-Todas as configurações de comportamento ficam no bloco `# ===== CONFIG =====` no topo do arquivo:
-
-| Constante | Valor padrão | Descrição |
-|-----------|--------------|-----------|
-| `CONFIG_FILE` | `"config.json"` | Nome do arquivo que guarda a API key |
-| `API_URL` | `"https://openrouter.ai/api/v1/chat/completions"` | Endpoint do OpenRouter |
-| `MODELO` | `"deepseek/deepseek-v4.1-flash-1214"` | Modelo de IA usado para gerar payloads e recomendações |
-| `PASTA_RELATORIOS` | `"relatorios"` | Pasta onde os relatórios HTML são salvos |
-| `DELAY_ENTRE_REQUESTS` | `0.25` (segundos) | Pausa entre cada requisição (evita sobrecarga no alvo) |
-| `TIMEOUT_HTTP` | `15` (segundos) | Timeout de cada requisição HTTP |
-| `USER_AGENT` | Chrome 120 no Windows | User-Agent usado nas requisições |
-
-**Exemplo de ajuste para alvos mais lentos ou com WAF agressivo:**
-
-```python
-DELAY_ENTRE_REQUESTS = 1.0   # aumenta pausa entre requests
-TIMEOUT_HTTP = 30            # aumenta timeout
-```
-
-### 4. Parâmetros de detecção e confiança
-
-| Parâmetro | Onde fica | Descrição |
-|-----------|-----------|-----------|
-| `n=3` | `Baseline.capturar(..., n=3)` | Número de chamadas para capturar o baseline (usa mediana do tempo) |
-| `HEADERS_RELEVANTES` | `main.py` | Headers comparados entre baseline e resposta de payload: `content-type`, `content-length`, `location`, `set-cookie`, `server`, `x-powered-by`, `content-encoding` |
-| `PADROES_ERRO` | `main.py` | Regex de assinaturas de erro por CWE (SQL, XSS, traversal, command injection, SSRF) |
-| `PAGINAS_CHALLENGE` | `main.py` | Regex de páginas de bloqueio WAF (Cloudflare, Akamai, Incapsula, etc.) |
-| `WAF_HEADERS` | `main.py` | Headers que identificam WAF: `cf-ray`, `x-akamai-transformed`, `x-amzn-requestid`, `x-sucuri-id`, `x-iinfo` |
-| `ERROS_SQL` | `main.py` | Lista de strings de erro SQL procuradas no corpo |
-| `variacoes_de_encoding()` | `main.py` | Gera variações do payload para a 2ª passada de confirmação |
-| `calcular_confianca()` | `main.py` | Regras do score: detecções (+20 cada, máx 2), match de padrão (+40), divergência vs baseline (+20 cada, máx 2), consistência ≥2 detecções (+30), WAF (−25) |
-| Thresholds de confiança | `calcular_confianca()` | `score >= 70` → **CONFIRMED**; `score >= 35` → **SUSPECTED**; `< 35` → **REJECTED** |
-
-### 5. Parâmetros de saída
-
-| Item | Descrição |
-|------|-----------|
-| Pasta de saída | `relatorios/` (criada automaticamente) |
-| Nome do arquivo | `relatorioDDMMYYYY.html` (ex.: `relatorio23122026.html`) |
-| Abertura automática | O relatório é aberto no navegador padrão ao final |
-| Conteúdo do relatório | Gráfico doughnut (Chart.js), cards de severidade, medidor de risco, tabela filtrável por HIGH/MID/LOW, recomendações geradas por IA, data/hora e URL alvo |
-
----
-
-## 🚀 Instalação
-
-### Pré-requisitos
-
-- **Python 3.10+** (usa `dataclasses`, `enum`, type hints modernos)
-- Conta no **OpenRouter** com chave API
-
-### Passo a passo
-
-```bash
-# 1. Clone o repositório
-git clone https://github.com/OnlyLammers/DeepSeidon.git
+git clone https://github.com/SEU-USUARIO/DeepSeidon.git
 cd DeepSeidon
-
-# 2. (Recomendado) Crie um ambiente virtual
-python -m venv venv
-source venv/bin/activate      # Linux/macOS
-# venv\Scripts\activate       # Windows
-
-# 3. Instale as dependências
-pip install requests
-
-# 4. Execute (a chave API será solicitada na primeira vez)
-python main.py https://alvo-autorizado.com
 ```
 
----
+Crie e ative um ambiente virtual.
 
-## 💻 Uso
-
-### Exemplo de execução
+**Linux ou macOS:**
 
 ```bash
-$ python main.py https://teste.seudominio.com
-
-[*] Alvo: https://teste.seudominio.com
-[!] WAF detectado: Cloudflare — confiança reduzida
-[*] Capturando baseline (3 chamadas)...
-[✓] Baseline: HTTP 200, 4821B, 132ms
-[*] Pedindo payloads à IA...
-[✓] IA gerou 137 payloads
-[*] Total de payloads a testar: 167
-[*] Checagens passivas de headers...
-[1/167] XSS — XSS tag script ... CONFIRMADO (score 90)
-...
-[✓] Relatório salvo em 'relatorios/relatorio23122026.html'
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
-### Interpretando o relatório
+**Windows PowerShell:**
 
-| Campo | Significado |
-|-------|-------------|
-| **Severidade** | `HIGH` / `MID` / `LOW` — impacto potencial do achado |
-| **Confiança** | `Confirmado` (score ≥ 70) ou `Suspeito` (score 35–69) |
-| **CVE/CWE** | Referência da fraqueza/vulnerabilidade |
-| **Tipo** | Categoria do teste (XSS, SQLi, Path Traversal, etc.) |
-| **Detalhe** | Evidência capturada (URL, header, trecho de resposta) |
-| **Recomendação** | Ação de correção gerada por IA |
-
----
-
-## 🧠 Pipeline do scan
-
-```
-┌─────────────────┐
-│ 1. Detecção WAF │ ← passiva (headers/challenge) + ativa (payload óbvio)
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 2. Baseline     │ ← 3 chamadas GET, mediana de tempo, hash do corpo
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 3. Payloads IA  │ ← 120–150 via DeepSeek + catálogo base (~30)
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 4. Headers      │ ← checagens passivas (CSP, XFO, HSTS, etc.)
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 5. Testes ativos│ ← injeção no 1º parâmetro (?q= fallback)
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 6. 2ª passada   │ ← variações de encoding confirmam o achado
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 7. Score        │ ← 0–100 aditivo com penalidade de WAF
-└────────┬────────┘
-         ▼
-┌─────────────────┐
-│ 8. Relatório    │ ← IA gera remediação; HTML montado e aberto
-└─────────────────┘
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
----
+Instale as dependências:
 
-## 📁 Estrutura do projeto
-
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
+
+## Início rápido
+
+Execute os módulos padrão sem usar IA:
+
+```bash
+python main.py https://seu-sistema.example --no-ai
+```
+
+No Windows, use `py` no lugar de `python` se esse for o comando configurado:
+
+```powershell
+py main.py https://seu-sistema.example --no-ai
+```
+
+Se o endereço não começar com `http://` ou `https://`, o programa acrescenta `https://` automaticamente.
+
+## Opções de linha de comando
+
+```text
+python main.py URL [--only MODULOS] [--bypass] [--no-ai] [--auth-file ARQUIVO]
+```
+
+| Opção | Descrição |
+|---|---|
+| `URL` | Endereço HTTP ou HTTPS da aplicação a avaliar. |
+| `--only` | Executa somente os módulos indicados, separados por vírgulas. |
+| `--bypass` | Executa as variações disponíveis para tecnologias detectadas, quando há achados. |
+| `--no-ai` | Desativa a consulta ao OpenRouter e usa apenas os payloads incluídos no projeto. |
+| `--auth-file` | Lê um arquivo de escopo/autorização e inclui seu texto no relatório HTML. |
+| `-h`, `--help` | Exibe a ajuda da linha de comando. |
+
+### Exemplos
+
+Executar apenas SQLi, XSS e cabeçalhos, sem IA:
+
+```bash
+python main.py https://staging.seu-dominio.example --only sqli,xss,headers --no-ai
+```
+
+Executar os módulos padrão com as variações disponíveis:
+
+```bash
+python main.py https://staging.seu-dominio.example --no-ai --bypass
+```
+
+Executar um alvo com configuração de IA já disponível:
+
+```bash
+python main.py https://staging.seu-dominio.example
+```
+
+Registrar o escopo em um arquivo local:
+
+```bash
+python main.py https://staging.seu-dominio.example --no-ai --auth-file ./escopo.txt
+```
+
+O texto de `escopo.txt` é incorporado ao relatório. Não coloque senhas, tokens ou outros segredos nesse arquivo.
+
+## Módulos
+
+| Identificador | Verificação |
+|---|---|
+| `sqli` | SQL Injection |
+| `xss` | Cross-Site Scripting |
+| `cmd` | Command Injection |
+| `ssti` | Server-Side Template Injection |
+| `traversal` | Path Traversal |
+| `ssrf` | Server-Side Request Forgery |
+| `redirect` | Open Redirect |
+| `crlf` | CRLF Injection |
+| `headers` | Cabeçalhos HTTP de segurança e exposição do cabeçalho `Server` |
+
+Use os identificadores exatamente como mostrados ao informar `--only`.
+
+## Configuração opcional do OpenRouter
+
+A IA é opcional. Para executar sem integração externa, use `--no-ai`.
+
+Para ativar a IA, inicie o programa sem `--no-ai`. Na primeira execução, ele solicitará uma chave da API OpenRouter. A chave será gravada em `config.json`, localizado na pasta do projeto. Esse arquivo não deve ser enviado ao GitHub. O `.gitignore` incluído bloqueia esse arquivo, e cada usuário configura sua própria chave.
+
+Mantenha `config.json` privado. A chave e os prompts são enviados ao OpenRouter para solicitar payloads complementares. Consulte as condições e a política de privacidade do provedor antes de usar essa integração.
+
+## Relatórios
+
+Ao terminar o scan, o DeepSeidon grava um arquivo HTML em `relatorios/`. A pasta é criada automaticamente. O relatório pode ser aberto em um navegador e contém:
+
+- alvo e horário de geração;
+- totais por severidade e quantidade de achados de alta confiança;
+- detalhes de cada resultado, incluindo CWE, técnica, evidência, score e URL testada;
+- resultados das variações executadas com `--bypass`;
+- texto de escopo/autorização, caso `--auth-file` tenha sido usado.
+
+Os relatórios podem conter URLs internas e evidências técnicas. Armazene-os e compartilhe-os conforme as regras de segurança da sua organização.
+
+## Fluxo de execução
+
+1. O programa normaliza a URL e carrega a configuração de IA, se habilitada.
+2. Faz uma detecção passiva de alguns indicadores de WAF e banco de dados.
+3. Captura até três respostas HTTP para formar a linha de base.
+4. Executa os módulos selecionados usando requisições GET.
+5. Compara as respostas com a linha de base e procura padrões definidos pelos módulos.
+6. Exibe um resumo no terminal e grava o relatório HTML.
+
+A linha de base e as heurísticas ajudam a organizar os resultados, mas não substituem validação manual. O scanner não autentica automaticamente em aplicações e trabalha com a URL e os parâmetros que os módulos conseguem testar.
+
+## Segurança e escopo de teste
+
+Antes de iniciar, confirme que o endereço e os sistemas alcançáveis estão dentro do escopo autorizado. Prefira ambientes de desenvolvimento ou homologação. Combine a execução com a equipe responsável para evitar alertas inesperados.
+
+Alguns módulos enviam entradas de teste que podem gerar erros ou alterar a resposta observada. Evite executar contra produção sem aprovação e plano de monitoramento. Acompanhe os logs e interrompa a execução se houver impacto não previsto.
+
+O usuário do programa é responsável por obter as autorizações necessárias e cumprir as leis, contratos e políticas aplicáveis. Os autores e distribuidores não autorizam o uso contra sistemas de terceiros sem permissão.
+
+## Solução de problemas
+
+### `ModuleNotFoundError: No module named 'requests'`
+
+Ative o ambiente virtual e instale as dependências:
+
+```bash
+pip install -r requirements.txt
+```
+
+### Erro de conexão ou falha ao capturar a linha de base
+
+Confirme que o host está acessível, que o endereço inclui o esquema correto e que DNS, proxy, firewall e certificado TLS permitem a conexão. O tempo limite HTTP é definido em `config.py`.
+
+### A IA não está disponível
+
+Use `--no-ai` para continuar sem a integração. Para usar IA, verifique a chave OpenRouter e a conectividade com o serviço. Não publique a chave no repositório.
+
+### Nenhum achado apareceu
+
+A ausência de resultados significa que os testes executados não registraram evidências compatíveis com as regras atuais. Isso não garante que a aplicação esteja livre de vulnerabilidades.
+
+## Estrutura do projeto
+
+```text
 DeepSeidon/
-├── main.py                  # Código principal do scanner
-├── config.json              # Chave API do OpenRouter (NÃO comitar)
-├── relatorios/              # Relatórios HTML gerados
-│   └── relatorioDDMMYYYY.html
-└── README.md
+├── ai/                 # Cliente opcional da API OpenRouter
+├── bypass/             # Detecção e variações por tecnologia
+├── img/                # Recursos visuais do projeto
+├── prompt/             # Prompts usados pela integração de IA
+├── relatorios/         # Relatórios HTML gerados localmente
+├── report/             # Gerador dos relatórios
+├── vuln/               # Módulos de verificação
+├── config.py           # Configuração, cores e caminhos
+├── main.py             # Interface CLI e orquestração
+├── requirements.txt    # Dependências Python
+├── README.md           # Documentação
+└── LICENSE             # Licença MIT
 ```
 
----
+## Contribuições
 
-## ❓ FAQ
+Contribuições são bem-vindas. Para propor uma alteração:
 
-<details>
-<summary><b>Preciso de chave API paga?</b></summary>
-O OpenRouter oferece créditos gratuitos limitados. Para uso intenso, verifique os preços do modelo escolhido em openrouter.ai.
-</details>
+1. Abra uma issue descrevendo o problema ou a melhoria.
+2. Crie uma branch para a alteração.
+3. Mantenha os testes e o escopo limitados à mudança proposta.
+4. Atualize a documentação quando a interface ou o comportamento mudar.
+5. Abra um pull request com resumo, motivação e passos de validação.
 
-<details>
-<summary><b>O scanner funciona em qualquer URL?</b></summary>
-Ele injeta payloads no <b>primeiro parâmetro de query string</b> da URL. Alvos sem parâmetros recebem <code>?q=payload</code>. Não faz crawling nem descoberta de endpoints.
-</details>
+Não inclua chaves de API, relatórios de clientes, dados pessoais ou alvos sem autorização em issues e pull requests.
 
-<details>
-<summary><b>Por que alguns achados saem como "Suspeito"?</b></summary>
-O score de confiança é reduzido quando há WAF ativo, quando só uma detecção ocorreu ou quando não há divergência significativa vs baseline. Achados "Suspeitos" merecem verificação manual.
-</details>
+## Licença
 
-<details>
-<summary><b>O relatório é seguro para compartilhar?</b></summary>
-Ele contém a URL alvo e evidências (trechos de resposta). Revise antes de compartilhar externamente.
-</details>
-
-<details>
-<summary><b>Posso rodar em CI/CD?</b></summary>
-Sim, mas o script é interativo no final (<code>input("Pressione ENTER...")</code>). Para automação, remova essa linha ou envolva com <code>echo | python main.py ...</code>.
-</details>
-
----
-
-## 📄 Licença
-
-Projeto distribuído para fins **educacionais e éticos**. Consulte o repositório para a licença aplicável.
-
----
-
+Este projeto é distribuído sob a licença MIT. Consulte o arquivo [`LICENSE`](LICENSE) para ver os termos completos.
