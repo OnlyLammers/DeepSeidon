@@ -12,11 +12,6 @@
   <img src="https://img.shields.io/badge/Versão-1.0.0-4fc3f7?style=for-the-badge" alt="Versão">
 </p>
 
-<p align="center">
-  <b>Scanner de vulnerabilidades web com IA para testes éticos e autorizados.</b><br>
-  <i>Descubra. Corrija. Proteja.</i>
-</p>
-
 ---
 
 ## 🔎 Visão geral
