@@ -14,19 +14,7 @@
 
 ---
 
-## 📋 Sumário
-
-- [Visão geral](#-visão-geral)
-- [Aviso legal](#️-aviso-legal)
-- [Funcionalidades](#-funcionalidades)
-- [Vulnerabilidades capturadas](#-vulnerabilidades-capturadas)
-- [Parâmetros e configuração](#️-parâmetros-e-configuração)
-- [Instalação](#-instalação)
-- [Uso](#-uso)
-- [Pipeline do scan](#-pipeline-do-scan)
-- [Estrutura do projeto](#-estrutura-do-projeto)
-- [FAQ](#-faq)
-- [Licença](#-licença)
+<img src="img/img.png">
 
 ---
 
