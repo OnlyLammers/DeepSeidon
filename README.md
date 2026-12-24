@@ -329,6 +329,3 @@ Projeto distribuído para fins **educacionais e éticos**. Consulte o repositór
 
 ---
 
-<p align="center">
-  <b>DeepSeidon</b> — descubra, corrija, proteja. 🛡️
-</p>
